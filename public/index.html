@@ -705,11 +705,20 @@ function calcularTotais(){
 
 function renderRendaAvulsaCustom(){
   if(!state.customRendaAvulsa) state.customRendaAvulsa = [];
-  document.getElementById('rendaAvulsaCustomRows').innerHTML = state.customRendaAvulsa.filter(c=>{
+  const ehQuitada = c=>{
     const pAtual = parseInt(c.parcelaAtual), pTotal = parseInt(c.parcelaTotal);
-    const temParcela = !isNaN(pAtual) && !isNaN(pTotal) && pTotal > 0;
-    return !(temParcela && (pTotal - pAtual) <= 0);
-  }).map(c=>{
+    return !isNaN(pAtual) && !isNaN(pTotal) && pTotal > 0 && (pTotal - pAtual) <= 0;
+  };
+  const quitadas = state.customRendaAvulsa.filter(ehQuitada);
+  const quitadasHTML = quitadas.length ? `<div class="add-row" style="border-top:1px dashed var(--line);">
+      <div style="font-size:11px; color:var(--text-dim); margin-bottom:6px;">✓ Quitadas (já recebidas por completo)</div>
+      ${quitadas.map(c=>`<div class="row" style="opacity:0.6; padding:6px 0;">
+        <div class="desc"><div class="name" style="font-size:12px;">${c.pessoa||'(sem nome)'}${c.parcelaTotal ? ` · ${c.parcelaTotal}/${c.parcelaTotal}` : ''}</div></div>
+        <button class="del-btn" onclick="onRendaAvulsaDelete('${c.id}')" title="Excluir">🗑</button>
+      </div>`).join('')}
+      <button class="add-btn" style="margin-top:8px;" onclick="onRendaAvulsaLimparQuitadas()">🗑 Excluir todas as quitadas</button>
+    </div>` : '';
+  document.getElementById('rendaAvulsaCustomRows').innerHTML = state.customRendaAvulsa.filter(c=>!ehQuitada(c)).map(c=>{
     const v = parseFloat(c.valor);
     const valorValido = !isNaN(v);
     const pAtual = parseInt(c.parcelaAtual), pTotal = parseInt(c.parcelaTotal);
@@ -734,7 +743,7 @@ function renderRendaAvulsaCustom(){
         oninput="onRendaAvulsaChange('${c.id}','valor', this.value)" onblur="onFieldBlur()"></div>
       <button class="del-btn" onclick="onRendaAvulsaDelete('${c.id}')">🗑</button>
     </div>`;
-  }).join('');
+  }).join('') + quitadasHTML;
 }
 
 function renderRendaESaldo(){
@@ -1116,6 +1125,16 @@ window.onRendaAvulsaChange = function(id, campo, valor){
 };
 window.onRendaAvulsaDelete = function(id){
   state.customRendaAvulsa = (state.customRendaAvulsa||[]).filter(c=>c.id!==id);
+  saveState(); renderRendaESaldo(); atualizarKPIsGerais();
+};
+window.onRendaAvulsaLimparQuitadas = function(){
+  const ehQuitada = c=>{
+    const pAtual = parseInt(c.parcelaAtual), pTotal = parseInt(c.parcelaTotal);
+    return !isNaN(pAtual) && !isNaN(pTotal) && pTotal > 0 && (pTotal - pAtual) <= 0;
+  };
+  const n = (state.customRendaAvulsa||[]).filter(ehQuitada).length;
+  if(!n || !confirm(`Excluir ${n} renda(s) avulsa(s) quitada(s)? Isso não dá para desfazer (só importando um backup).`)) return;
+  state.customRendaAvulsa = state.customRendaAvulsa.filter(c=>!ehQuitada(c));
   saveState(); renderRendaESaldo(); atualizarKPIsGerais();
 };
 window.onCustomDelete = function(titular, id){
