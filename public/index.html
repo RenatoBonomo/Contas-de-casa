@@ -253,10 +253,6 @@
 
 <script>
 const STORAGE_KEY = "painel-financeiro-estado";
-// Cole aqui a URL da sua Realtime Database (sem barra no final), ex:
-// "https://painel-financeiro-renato-default-rtdb.firebaseio.com"
-const FIREBASE_URL = "https://contas-de-casa-5cd5f-default-rtdb.firebaseio.com";
-const FIREBASE_PATH = "painel/state"; // caminho dentro do banco onde o estado fica salvo
 
 // ============ DADOS BASE ============
 const RENDA_FIXA = [
@@ -284,7 +280,7 @@ const CONTAS_BASE = [
     {id:"r-faculdade", desc:"Faculdade Tamara", valor:1291.00, parcela:"Mensalidade", dia:1},
     {id:"r-mp", desc:"Empréstimo Mercado Pago", valor:931.04, parcela:"19 de 24 · faltam 5", dia:1},
     {id:"r-atacadao-emp", desc:"Empréstimo Atacadão", valor:1350.73, parcela:"2 de 10 · faltam 8", dia:14},
-    {id:"r-santander", desc:"Cartão Santander (total da fatura de 3 cartões)", valor:9520.19, parcela:"Mensalidade", dia:1},
+    {id:"r-santander", desc:"Cartão Santander (total da fatura de 3 cartões)", valor:9235.40, parcela:"Mensalidade", dia:1},
     {id:"r-atacadao-cartao", desc:"Cartão Atacadão", valor:null, parcela:null, dia:14, subtrai:"r-atacadao-emp"},
     {id:"r-internet", desc:"Internet (Pais do Renato)", valor:100.00, parcela:"Mensalidade", dia:null},
   ]},
@@ -295,14 +291,34 @@ const CONTAS_BASE = [
   ]},
 ];
 
+// Fatura Santander Nov/2026 (vence 12/11) — total R$ 9.235,40
+// 5447: 1.751,02 + 1.058,08 = 2.809,10 | 5581: 753,07 + 2.569,33 = 3.322,40 | 5201: 2.201,95 + 901,95 = 3.103,90
+// (5201 já com −0,08 de ajuste de créditos/saldo anterior para fechar com o total da fatura)
 const CARTOES_BASE = {
-  "5447": {titular:"Renato", parcelamentos:1909.22, despesas:2338.98,
-    categorias:{"Supermercado":886.88,"Lanchonete/Delivery":558.97,"Açaí/Sorveteria":355.26,"Outros":160.69,"Farmácia":117.96,"Material de Construção":98.00,"Padaria":77.22,"Bebidas":54.00,"Posto/Combustível":30.00}},
-  "5581": {titular:"Renato · Compras Internet", parcelamentos:733.63, despesas:797.40,
-    categorias:{"Assinaturas/Academia":279.97,"Assinaturas/Streaming":123.70,"Assinaturas/Software":110.00,"Educação/Livros":98.00,"Entretenimento/Jogos":76.90,"Lanchonete/Delivery":58.85,"Compras Online":49.98}},
-  "5201": {titular:"Gleise", parcelamentos:1059.97, despesas:2680.99,
-    categorias:{"Supermercado":682.22,"Padaria":407.01,"Lanchonete/Delivery":372.00,"Outros":304.90,"Vestuário/Acessórios":248.00,"Farmácia":193.38,"Posto/Combustível":150.00,"Pet/Serviços":105.00,"Açaí/Sorveteria":84.48,"Bebidas":34.50,"Ajuste (lançamento não capturado na foto)":99.50}},
+  "5447": {titular:"Renato", parcelamentos:1751.02, despesas:1058.08,
+    categorias:{"Supermercado":439.85,"Farmácia":227.83,"Outros":138.78,"Padaria":135.12,"Lazer/Cinema":60.00,"Bebidas":56.50}},
+  "5581": {titular:"Renato · Compras Internet", parcelamentos:753.07, despesas:2569.33,
+    categorias:{"Casa/Utilidades":302.55,"Assinaturas/Academia":289.97,"Posto/Combustível":330.00,"Lanchonete/Delivery":371.70,"Supermercado":257.45,"Outros":186.49,"Padaria":148.26,"Açaí/Sorveteria/Doces":139.09,"Assinaturas/Software":110.00,"Educação/Livros":98.00,"Assinaturas/Streaming":91.80,"Entretenimento/Jogos":76.90,"Farmácia":68.98,"Entretenimento/Ingressos":59.14,"Bebidas":26.00,"Estacionamento":13.00}},
+  "5201": {titular:"Gleise", parcelamentos:2201.95, despesas:901.95,
+    categorias:{"Supermercado":210.13,"Outros":155.00,"Lanchonete/Delivery":139.99,"Farmácia":87.97,"Açaí/Sorveteria":90.08,"Compras Online":80.87,"Padaria":72.49,"Bebidas":65.50,"Ajuste (créditos/saldo anterior)":-0.08}},
 };
+
+// Aplica uma vez a fatura nova por cima do que estiver salvo (o "Fechar mês" deixa os cartões zerados no estado salvo)
+const FATURA_ATUAL = {id:"Nov/2026", santander:9235.40};
+function aplicarFaturaAtual(){
+  if(state.faturaAplicada === FATURA_ATUAL.id) return false;
+  if(!state.cartoes) state.cartoes = {};
+  if(!state.cartoesCategorias) state.cartoesCategorias = {};
+  Object.keys(CARTOES_BASE).forEach(id=>{
+    state.cartoes[id] = { parcelamentos: CARTOES_BASE[id].parcelamentos, despesas: CARTOES_BASE[id].despesas };
+    state.cartoesCategorias[id] = Object.assign({}, CARTOES_BASE[id].categorias);
+  });
+  if(!state.valoresPendentes) state.valoresPendentes = {};
+  state.valoresPendentes["r-santander"] = String(FATURA_ATUAL.santander);
+  state.faturaAplicada = FATURA_ATUAL.id;
+  saveState();
+  return true;
+}
 
 const HISTORICO_INICIAL = [
   {mes:"Ago/2026", cartao5447:4248.20, cartao5581:1531.03, cartao5201:3740.96, totalCartoes:9520.19, totalContas:6976.77, totalRenda:12247.00, saldo:5270.23}
@@ -331,6 +347,7 @@ async function loadState(){
     }catch(e){}
   }
   if(!state.historico) state.historico = JSON.parse(JSON.stringify(HISTORICO_INICIAL));
+  aplicarFaturaAtual();
   renderAll();
 
   // 2) Busca a versão mais recente no servidor (compartilhada entre navegadores)
@@ -340,12 +357,13 @@ async function loadState(){
 window.sincronizarDoServidor = async function(silencioso){
   const note = document.getElementById('saveNote');
   try{
-    const res = await fetch(`${FIREBASE_URL}/${FIREBASE_PATH}.json`, {cache:'no-store'});
+    const res = await fetch('/api/state', {cache:'no-store'});
     if(res.ok){
       const dados = await res.json();
-      if(dados){
-        state = mergeEstadoPadrao(dados);
+      if(dados && dados.state){
+        state = mergeEstadoPadrao(dados.state);
         if(!state.historico) state.historico = JSON.parse(JSON.stringify(HISTORICO_INICIAL));
+        aplicarFaturaAtual();
         renderAll();
         if(localStorageDisponivel()) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         if(!silencioso){ note.textContent = "sincronizado ✓"; note.style.color="var(--mint)"; setTimeout(()=>{note.textContent="as alterações salvam automaticamente"; note.style.color="";},1400); }
@@ -367,10 +385,10 @@ async function attemptSave(){
     try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
   }
   try{
-    const res = await fetch(`${FIREBASE_URL}/${FIREBASE_PATH}.json`, {
-      method:'PUT',
+    const res = await fetch('/api/state', {
+      method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(state)
+      body: JSON.stringify({state})
     });
     if(!res.ok) throw new Error('falha ao salvar no servidor');
     note.textContent = "salvo e sincronizado ✓"; note.classList.add('saved'); note.style.color="";
