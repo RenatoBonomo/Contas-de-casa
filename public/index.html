@@ -580,7 +580,7 @@ function renderContas(){
         parcelaLabel = `<span class="pend">falta o valor bruto (com o empréstimo dentro)</span>`;
       }
 
-      const ehCartao = CARTOES_FIXOS_IDS.includes(item.id);
+      const ehCartao = CARTOES_FIXOS_IDS.includes(item.id) && item.id !== 'g-cartao'; // Cartão da Gleise é parcelado (editável)
       const metaHTML = ehCartao
         ? `<div class="meta">${parcelaLabel ? parcelaLabel : (valorPendente ? '<span class="pend">falta valor</span>' : '')}</div>`
         : `<div class="parcela-fields">
