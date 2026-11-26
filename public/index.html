@@ -475,6 +475,7 @@ function incrementarMes(dataStr){
 function somaRenda(lista){
   let total = 0;
   lista.forEach(r=>{
+    if(state.rendaOcultas && state.rendaOcultas[r.id]) return;
     const v = getRenda(r);
     const info = getParcelaInfo(r);
     const concluida = !!(info && info.concluida);
@@ -485,6 +486,7 @@ function somaRenda(lista){
 
 function renderRendaLista(lista, comParcela){
   return lista.filter(r=>{
+    if(state.rendaOcultas && state.rendaOcultas[r.id]) return false; // excluída pelo usuário
     const info = getParcelaInfo(r);
     return !(info && info.concluida); // some da lista quando termina
   }).map(r=>{
@@ -523,6 +525,7 @@ function renderRendaLista(lista, comParcela){
 
 function renderQuitadasRenda(lista){
   const quitadas = lista.filter(r=>{
+    if(state.rendaOcultas && state.rendaOcultas[r.id]) return false;
     const info = getParcelaInfo(r);
     return !!(info && info.concluida);
   });
@@ -532,6 +535,7 @@ function renderQuitadasRenda(lista){
     ${quitadas.map(r=>`<div class="row" style="opacity:0.6; padding:6px 0;">
       <div class="desc"><div class="name" style="font-size:12px;">${r.pessoa}</div></div>
       <button class="del-btn" onclick="onReverterQuitada('${r.id}')" title="Reverter uma parcela">↩</button>
+      <button class="del-btn" onclick="onRendaExcluirBase('${r.id}')" title="Excluir">🗑</button>
     </div>`).join('')}
   </div>`;
 }
@@ -1125,6 +1129,13 @@ window.onRendaAvulsaChange = function(id, campo, valor){
 };
 window.onRendaAvulsaDelete = function(id){
   state.customRendaAvulsa = (state.customRendaAvulsa||[]).filter(c=>c.id!==id);
+  saveState(); renderRendaESaldo(); atualizarKPIsGerais();
+};
+window.onRendaExcluirBase = function(id){
+  const item = RENDA_AVULSA.find(r=>r.id===id) || RENDA_FIXA.find(r=>r.id===id);
+  if(!item || !confirm(`Excluir "${item.pessoa}" da lista? Isso não dá para desfazer (só importando um backup).`)) return;
+  if(!state.rendaOcultas) state.rendaOcultas = {};
+  state.rendaOcultas[id] = true;
   saveState(); renderRendaESaldo(); atualizarKPIsGerais();
 };
 window.onRendaAvulsaLimparQuitadas = function(){
